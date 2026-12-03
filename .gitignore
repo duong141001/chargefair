@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+credentials.env
+*.tfstate
+*.tfstate.*
+*.tfvars
+.terraform/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.pyc
+*.sqlite
+*.sqlite3
+*.db

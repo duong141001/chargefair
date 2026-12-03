@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ChargeFair · 24h Multi-Station Fleet Day</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230a0e14'/%3E%3Cpolygon points='13 3 5 14 11 14 10 21 19 10 13 10 13 3' fill='%231fc77b'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/day.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo-badge" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2" />
+        </svg>
+      </span>
+      <span class="brand-name">CHARGEFAIR</span>
+      <span class="brand-sub">24H FLEET DAY</span>
+      <span class="sim-pill">SYNTHETIC · ACCELERATED SIMULATION</span>
+      <a class="nav-link" href="/">3-Vehicle Demo</a>
+    </div>
+
+    <div class="run-meta" aria-label="Day run summary">
+      <div class="meta-item">
+        <span class="meta-label">RUN ID</span>
+        <span class="meta-value mono" id="meta-run-id">--</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">SIM TIME (UTC)</span>
+        <span class="meta-value mono" id="meta-sim-time">--</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">ACTIVE RULE</span>
+        <span class="meta-value mono" id="meta-active-rule">--</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">VER / REV</span>
+        <span class="meta-value mono" id="meta-version-rev">--</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">AI BUDGET</span>
+        <span class="meta-value mono" id="meta-budget">-- / 6</span>
+      </div>
+      <span id="conn-badge" class="conn idle" role="status" aria-live="polite">● NOT STARTED</span>
+    </div>
+  </header>
+
+  <main class="page-stack">
+    <!-- Section 1: Run Control & Fleet Telemetry Strip -->
+    <section class="card" aria-labelledby="heading-run-control">
+      <div class="card-head">
+        <h1 class="card-title" id="heading-run-control">
+          <svg class="icon title-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="9" />
+            <polyline points="12 7 12 12 16 14" />
+          </svg>
+          <span>24-HOUR DAY RUN CONTROL &amp; FLEET SNAPSHOT</span>
+        </h1>
+        <span class="tag" id="run-status-tag">NO ACTIVE RUN</span>
+      </div>
+
+      <div class="control-grid">
+        <div class="control-left">
+          <div class="action-row" role="group" aria-label="Day run actions">
+            <button type="button" id="btn-start-day" class="btn btn-primary">
+              <svg class="icon btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true" focusable="false">
+                <polygon points="6 4 20 12 6 20 6 4" />
+              </svg>
+              <span>Start 24h day run</span>
+            </button>
+            <button type="button" id="btn-resume-day" class="btn btn-warn" disabled>
+              <svg class="icon btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <polygon points="5 4 15 12 5 20 5 4" />
+                <line x1="19" y1="5" x2="19" y2="19" />
+              </svg>
+              <span>Resume paused run</span>
+            </button>
+            <button type="button" id="btn-refresh-day" class="btn btn-ghost" disabled>
+              <svg class="icon btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+              <span>Refresh state</span>
+            </button>
+          </div>
+
+          <div id="op-banner" class="op-banner hidden" role="status" aria-live="polite">
+            <span id="op-banner-text"></span>
+            <button type="button" id="btn-retry" class="btn btn-inline hidden">Retry</button>
+          </div>
+          <p class="disclaimer-line">Server-authoritative synthetic day simulation (3 stations, 24 vehicles, max 6 event-driven AI calls per run). No physical chargers, SOC %, voltage, or current.</p>
+        </div>
+
+        <dl class="overview-kpis">
+          <div class="kpi">
+            <dt>FLEET ALLOCATED / AVAILABLE</dt>
+            <dd id="kpi-fleet-power" class="mono">-- / -- kW</dd>
+            <span class="kpi-sub mono" id="kpi-fleet-rated">Rated: -- kW</span>
+          </div>
+          <div class="kpi">
+            <dt>VEHICLE STATUS (ACTUAL)</dt>
+            <dd id="kpi-fleet-vehicles" class="mono">-- present</dd>
+            <span class="kpi-sub mono" id="kpi-fleet-breakdown">Scheduled: -- · Departed: --</span>
+          </div>
+          <div class="kpi">
+            <dt>FORECAST RISK (NOT ACTUAL)</dt>
+            <dd id="kpi-risk-count" class="mono">-- at risk</dd>
+            <span class="kpi-sub mono" id="kpi-risk-unmet">Forecast unmet: -- kWh</span>
+          </div>
+          <div class="kpi">
+            <dt>AI CALL BUDGET</dt>
+            <dd id="kpi-budget-used" class="mono">-- / 6</dd>
+            <span class="kpi-sub mono" id="kpi-budget-remaining">Remaining: --</span>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- Section 2: 3 Stations & 24 Vehicles Grouped by Assigned Station -->
+    <section class="card" aria-labelledby="heading-stations">
+      <div class="card-head">
+        <h2 class="card-title" id="heading-stations">
+          <svg class="icon title-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M5 17h14" />
+            <path d="M5 11l2-5h10l2 5" />
+            <rect x="3" y="11" width="18" height="6" rx="2" />
+            <circle cx="7.5" cy="17.5" r="1.5" />
+            <circle cx="16.5" cy="17.5" r="1.5" />
+          </svg>
+          <span>STATION LOCATIONS &amp; ASSIGNED VEHICLES (ACTUAL STATE)</span>
+        </h2>
+        <span class="tag" id="stations-count-tag">0 LOCATIONS · 0 VEHICLES</span>
+      </div>
+
+      <div class="site-toolbar hidden" id="site-toolbar">
+        <div class="site-filter-group" id="site-filter-group" role="group" aria-label="Filter by station location"></div>
+        <span class="site-scope-readout mono" id="site-scope-readout">All locations</span>
+      </div>
+
+      <div id="stations-empty" class="empty-state">
+        Start a 24-hour synthetic day run (or open a <code>?run_id=</code> URL) to monitor the three synthetic station locations and 24 assigned vehicles.
+      </div>
+      <div id="stations-grid" class="stations-grid hidden" aria-live="polite"></div>
+    </section>
+
+    <!-- Section 3: Event-Driven AI Risk, Candidate Forecast, Human Approval & History -->
+    <section class="card" aria-labelledby="heading-ai-panel">
+      <div class="card-head">
+        <h2 class="card-title" id="heading-ai-panel">
+          <svg class="icon title-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
+            <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5" />
+            <circle cx="12" cy="12" r="2" />
+            <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5" />
+            <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19" />
+          </svg>
+          <span>EVENT-DRIVEN AI RECOMMENDATION, HUMAN APPROVAL &amp; BUDGET</span>
+        </h2>
+        <div class="badge-group">
+          <span class="pill pill-muted" id="risk-material-pill">RISK: --</span>
+          <span class="tag" id="decision-version-tag">DECISION VER: --</span>
+        </div>
+      </div>
+
+      <div class="ai-layout">
+        <div class="ai-main">
+          <div class="decision-banner state-idle" id="decision-banner" role="status" aria-live="polite">NO ACTIVE DAY RUN</div>
+          <p class="decision-detail" id="decision-detail">Start a run to monitor deterministic risk triggers and event-driven Confluent agent recommendations.</p>
+
+          <div class="forecast-notice" id="forecast-notice">
+            <strong>Forecast disclosure:</strong> Risk and candidate metrics below are deterministic forecasts assuming current available station power until the next observed change — distinct from actual delivered energy.
+          </div>
+
+          <dl class="kv-grid decision-facts">
+            <div class="kv">
+              <dt>Decision Status</dt>
+              <dd id="dec-status-val" class="mono">--</dd>
+            </div>
+            <div class="kv">
+              <dt>Decision / Current Ver</dt>
+              <dd id="dec-ver-val" class="mono">--</dd>
+            </div>
+            <div class="kv">
+              <dt>Selected Candidate</dt>
+              <dd id="dec-candidate-val" class="mono">--</dd>
+            </div>
+            <div class="kv">
+              <dt>At-Risk Vehicles (Forecast)</dt>
+              <dd id="dec-at-risk-val" class="mono">--</dd>
+            </div>
+            <div class="kv kv-wide">
+              <dt>Affected Locations (Authoritative)</dt>
+              <dd id="dec-affected-sites-val" class="mono">--</dd>
+            </div>
+          </dl>
+
+          <div class="candidates-row" id="candidates-row">
+            <div class="cand-box" id="cand-equal-share">
+              <div class="cand-head">
+                <span class="cand-name">Equal-share baseline</span>
+                <span class="pill pill-muted" id="cand-equal-share-badge">--</span>
+              </div>
+              <p class="cand-metrics mono" id="cand-equal-share-metrics">No forecast candidates loaded.</p>
+            </div>
+            <div class="cand-box" id="cand-earliest-departure">
+              <div class="cand-head">
+                <span class="cand-name">Earliest-departure candidate</span>
+                <span class="pill pill-muted" id="cand-earliest-departure-badge">--</span>
+              </div>
+              <p class="cand-metrics mono" id="cand-earliest-departure-metrics">No forecast candidates loaded.</p>
+            </div>
+          </div>
+
+          <div class="explanation-box hidden" id="explanation-box">
+            <h3 class="subblock-title">AGENT-PROVIDED EXPLANATION <span class="unverified-note">(PLAIN TEXT · NOT INDEPENDENTLY VERIFIED)</span></h3>
+            <p class="explanation-text" id="explanation-text"></p>
+          </div>
+        </div>
+
+        <div class="ai-side">
+          <div class="approval-box">
+            <h3 class="subblock-title">HUMAN SIMULATED APPROVAL</h3>
+            <p class="approval-hint" id="approval-gate-hint">Approval unlocks only for a current-version, feasible, policy-validated ready recommendation.</p>
+            <button type="button" id="btn-approve-day" class="btn btn-approve" disabled>
+              <svg class="icon btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z" />
+                <polyline points="9 12 11 14 15.5 9.5" />
+              </svg>
+              <span>Approve simulated rule</span>
+            </button>
+
+            <div class="receipt-box empty" id="receipt-box" aria-live="polite">
+              <div class="receipt-head">
+                <span class="receipt-title">APPROVAL RECEIPT</span>
+                <span class="pill pill-muted" id="receipt-badge">NONE</span>
+              </div>
+              <p class="receipt-empty-text" id="receipt-empty-text">No approval recorded for the current decision version.</p>
+              <dl class="receipt-grid hidden" id="receipt-details">
+                <div><dt>Approval ID</dt><dd id="receipt-id" class="mono">--</dd></div>
+                <div><dt>Input Version</dt><dd id="receipt-version" class="mono">--</dd></div>
+                <div><dt>Rule</dt><dd id="receipt-candidate" class="mono">--</dd></div>
+                <div><dt>Mode</dt><dd id="receipt-mode" class="mono">--</dd></div>
+                <div class="receipt-wide"><dt>Affected Locations</dt><dd id="receipt-affected-sites" class="mono">--</dd></div>
+              </dl>
+            </div>
+          </div>
+
+          <div class="budget-history-box">
+            <div class="subblock-head">
+              <h3 class="subblock-title">DECISION &amp; BUDGET HISTORY</h3>
+              <span class="pill pill-muted mono" id="budget-pill">0 / 6 USED</span>
+            </div>
+            <p class="budget-note" id="budget-note">Maximum 6 reserved AI calls per run (timeouts and invalid replies count toward the limit).</p>
+            <ul class="history-list" id="history-list">
+              <li class="history-empty">No decision events recorded yet.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Final Actual End-of-Day Summary -->
+    <section class="card" aria-labelledby="heading-summary">
+      <div class="card-head">
+        <h2 class="card-title" id="heading-summary">
+          <svg class="icon title-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M9 11l3 3L22 4" />
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+          </svg>
+          <span>END-OF-DAY ACTUAL SUMMARY (INTEGRATED RESULTS)</span>
+        </h2>
+        <span class="tag" id="summary-status-tag">PENDING COMPLETION</span>
+      </div>
+
+      <div id="summary-empty" class="empty-state">
+        Actual integrated end-of-day totals appear here once the 24-hour synthetic simulation reaches <code>completed</code>. Forecasts are never substituted as actual results.
+      </div>
+
+      <div id="summary-content" class="hidden">
+        <dl class="overview-kpis summary-kpis">
+          <div class="kpi">
+            <dt>ON-TIME DEPARTURES (ACTUAL)</dt>
+            <dd id="sum-on-time" class="mono metric-good">--</dd>
+          </div>
+          <div class="kpi">
+            <dt>MISSED DEADLINES (ACTUAL)</dt>
+            <dd id="sum-missed" class="mono">--</dd>
+          </div>
+          <div class="kpi">
+            <dt>TOTAL DELIVERED ENERGY</dt>
+            <dd id="sum-delivered" class="mono">-- kWh</dd>
+          </div>
+          <div class="kpi">
+            <dt>UNMET AT DEPARTURE (ACTUAL)</dt>
+            <dd id="sum-unmet" class="mono">-- kWh</dd>
+          </div>
+        </dl>
+
+        <div class="table-wrap">
+          <table class="board">
+            <thead>
+              <tr>
+                <th scope="col">STATION</th>
+                <th scope="col">ON-TIME</th>
+                <th scope="col">MISSED</th>
+                <th scope="col">DELIVERED (kWh)</th>
+                <th scope="col">UNMET AT DEPARTURE (kWh)</th>
+              </tr>
+            </thead>
+            <tbody id="summary-station-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/day.js"></script>
+</body>
+</html>

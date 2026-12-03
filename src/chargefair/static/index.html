@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ChargeFair · Fleet Dispatch Console</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230a0e14'/%3E%3Cpolygon points='13 3 5 14 11 14 10 21 19 10 13 10 13 3' fill='%231fc77b'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/chargefair.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo-badge" aria-hidden="true">
+        <svg class="icon icon-brand" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2" />
+        </svg>
+      </span>
+      <span class="brand-name">CHARGEFAIR</span>
+      <span class="brand-sub">FLEET DISPATCH</span>
+      <span class="sim-pill">SYNTHETIC · SIMULATION ONLY</span>
+    </div>
+    <div class="scenario-meta" aria-label="Scenario status summary">
+      <div class="meta-item">
+        <span class="meta-label">SCENARIO</span>
+        <span class="meta-value mono" id="meta-scenario-id">--</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">VERSION</span>
+        <span class="meta-value mono" id="meta-version">--</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">CAPACITY</span>
+        <span class="meta-value cap-value" id="meta-capacity">--</span>
+      </div>
+      <span id="conn-badge" class="conn idle" role="status" aria-live="polite">● IDLE</span>
+    </div>
+  </header>
+
+  <main class="grid">
+    <!-- Scenario Control & Station Capacity -->
+    <section class="card control-card" aria-labelledby="heading-scenario">
+      <div class="card-head">
+        <h1 class="card-title" id="heading-scenario">
+          <svg class="icon title-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M12 2v4" />
+            <path d="M6.34 6.34a8 8 0 1 0 11.32 0" />
+            <path d="M12 12l3-3" />
+          </svg>
+          <span>SCENARIO &amp; STATION CONTROL</span>
+        </h1>
+        <span class="tag" id="scenario-phase-tag">NOT STARTED</span>
+      </div>
+
+      <div class="control-layout">
+        <div class="control-actions-col">
+          <div class="action-row" role="group" aria-label="Scenario actions">
+            <button type="button" id="btn-start" class="btn btn-primary">
+              <svg class="icon btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true" focusable="false">
+                <polygon points="6 4 20 12 6 20 6 4" />
+              </svg>
+              <span>Start scenario</span>
+            </button>
+            <button type="button" id="btn-drop" class="btn btn-warn" disabled>
+              <svg class="icon btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <polygon points="13 2 5 13 11 13 10 21 19 10 13 10 13 2" />
+                <path d="M19 16v5" />
+                <path d="M16.5 18.5 19 21l2.5-2.5" />
+              </svg>
+              <span>Simulate capacity drop</span>
+            </button>
+            <button type="button" id="btn-refresh" class="btn btn-ghost">
+              <svg class="icon btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+              <span>Refresh state</span>
+            </button>
+          </div>
+
+          <div id="op-banner" class="op-banner hidden" role="status" aria-live="polite">
+            <span id="op-banner-text"></span>
+            <button type="button" id="btn-retry" class="btn btn-inline hidden">Retry</button>
+          </div>
+        </div>
+
+        <div class="station-panel">
+          <div class="meter-row">
+            <span class="meter-label">
+              <svg class="icon mini-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2" />
+              </svg>
+              <span>STATION POWER</span>
+            </span>
+            <div class="mbar" role="progressbar" aria-label="Available station capacity" aria-valuemin="0" aria-valuemax="180" aria-valuenow="0" id="capacity-progress">
+              <i id="capacity-bar"></i>
+            </div>
+            <span class="meter-readout mono" id="capacity-readout">-- kW</span>
+          </div>
+
+          <dl class="kv-grid">
+            <div class="kv">
+              <dt>Station ID</dt>
+              <dd id="station-id" class="mono">--</dd>
+            </div>
+            <div class="kv">
+              <dt id="scenario-clock-label">Scenario Clock (Paused UTC)</dt>
+              <dd id="scenario-clock" class="mono">--</dd>
+            </div>
+            <div class="kv">
+              <dt>Plan / Source Version</dt>
+              <dd id="version-detail" class="mono">--</dd>
+            </div>
+            <div class="kv kv-wide">
+              <dt>Dispatch Policy</dt>
+              <dd id="policy-text">Start a synthetic scenario to load station capacity, vehicles, and candidate schedules.</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <!-- Vehicles & Fleet Charging Bays -->
+    <section class="card vehicles-card" aria-labelledby="heading-vehicles">
+      <div class="card-head">
+        <h2 class="card-title" id="heading-vehicles">
+          <svg class="icon title-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M5 17h14" />
+            <path d="M5 11l2-5h10l2 5" />
+            <rect x="3" y="11" width="18" height="6" rx="2" />
+            <circle cx="7.5" cy="17.5" r="1.5" />
+            <circle cx="16.5" cy="17.5" r="1.5" />
+          </svg>
+          <span>VEHICLES &amp; DEPARTURE NEEDS</span>
+        </h2>
+        <div class="badge-group">
+          <span class="pill pill-muted" id="bay-plan-badge">SIMULATION: NOT STARTED</span>
+          <span class="tag" id="vehicle-count-tag">0 VEHICLES</span>
+        </div>
+      </div>
+
+      <div class="vehicles-split">
+        <!-- Visual Fleet Bays (Server-Authoritative Simulation) -->
+        <div class="fleet-stage" aria-label="Charging bay diagram for synthetic vehicles A, B, and C">
+          <div class="bus-bar-wrap" id="bay-bus-bar">
+            <span class="bus-label mono" id="bay-bus-label">STATION · ALLOCATED -- / -- kW</span>
+            <span class="bus-disclaimer" id="bay-bus-disclaimer">Accelerated 30× synthetic simulation · not live physical chargers</span>
+          </div>
+
+          <div class="bay-grid">
+            <!-- Vehicle A: Express Courier EV -->
+            <article class="bay-card bay-standby" id="bay-card-A" aria-label="Synthetic vehicle A charging bay">
+              <div class="bay-flow-line" aria-hidden="true">
+                <span class="bay-conduit"></span>
+                <span class="bay-flow-pill mono" id="bay-flow-A">0 kW</span>
+              </div>
+              <div class="bay-head">
+                <span class="bay-title"><span class="veh-badge mono">A</span> Courier EV</span>
+                <span class="bay-status mono" id="bay-status-A">STANDBY</span>
+              </div>
+              <div class="bay-art">
+                <svg class="ev-svg" viewBox="0 0 200 76" role="img" aria-label="Synthetic electric courier van A illustration">
+                  <title>Synthetic electric vehicle A</title>
+                  <!-- Ground line -->
+                  <line x1="12" y1="66" x2="188" y2="66" class="ev-ground" />
+                  <!-- Charging port indicator -->
+                  <rect x="18" y="34" width="8" height="10" rx="2" class="ev-port" />
+                  <path d="M8 39h10" class="ev-cable" />
+                  <!-- Compact courier van body -->
+                  <path d="M26 54V22a5 5 0 0 1 5-5h86l24 14h22a9 9 0 0 1 9 9v14a4 4 0 0 1-4 4H30a4 4 0 0 1-4-4Z" class="ev-body" />
+                  <!-- Windows -->
+                  <path d="M119 21h18l17 11h-35V21Z" class="ev-glass" />
+                  <rect x="34" y="22" width="76" height="12" rx="2" class="ev-panel-inset" />
+                  <!-- Accent telemetry stripe -->
+                  <line x1="34" y1="42" x2="164" y2="42" class="ev-stripe" />
+                  <!-- Headlight & taillight -->
+                  <rect x="166" y="42" width="5" height="5" rx="1" class="ev-headlight" />
+                  <rect x="26" y="44" width="4" height="6" rx="1" class="ev-taillight" />
+                  <!-- Wheels -->
+                  <circle cx="58" cy="58" r="11" class="ev-tire" />
+                  <circle cx="58" cy="58" r="5" class="ev-rim" />
+                  <circle cx="146" cy="58" r="11" class="ev-tire" />
+                  <circle cx="146" cy="58" r="5" class="ev-rim" />
+                </svg>
+              </div>
+              <p class="bay-meta mono" id="bay-meta-A">Start scenario to load planned allocation.</p>
+            </article>
+
+            <!-- Vehicle B: Fleet Utility Crossover EV -->
+            <article class="bay-card bay-standby" id="bay-card-B" aria-label="Synthetic vehicle B charging bay">
+              <div class="bay-flow-line" aria-hidden="true">
+                <span class="bay-conduit"></span>
+                <span class="bay-flow-pill mono" id="bay-flow-B">0 kW</span>
+              </div>
+              <div class="bay-head">
+                <span class="bay-title"><span class="veh-badge mono">B</span> Utility EV</span>
+                <span class="bay-status mono" id="bay-status-B">STANDBY</span>
+              </div>
+              <div class="bay-art">
+                <svg class="ev-svg" viewBox="0 0 200 76" role="img" aria-label="Synthetic electric utility crossover B illustration">
+                  <title>Synthetic electric vehicle B</title>
+                  <line x1="12" y1="66" x2="188" y2="66" class="ev-ground" />
+                  <rect x="18" y="38" width="8" height="10" rx="2" class="ev-port" />
+                  <path d="M8 43h10" class="ev-cable" />
+                  <!-- Sleek fleet crossover silhouette -->
+                  <path d="M26 54V38l14-16a7 7 0 0 1 5.5-2.5h64a8 8 0 0 1 5.6 2.3L136 35h27a9 9 0 0 1 9 9v10a4 4 0 0 1-4 4H30a4 4 0 0 1-4-4Z" class="ev-body" />
+                  <!-- Windows -->
+                  <path d="M46 24h33v12H36l10-12Z" class="ev-glass" />
+                  <path d="M84 24h26l18 12H84V24Z" class="ev-glass" />
+                  <!-- Accent telemetry stripe -->
+                  <line x1="34" y1="45" x2="164" y2="45" class="ev-stripe" />
+                  <rect x="166" y="42" width="5" height="5" rx="1" class="ev-headlight" />
+                  <rect x="26" y="42" width="4" height="6" rx="1" class="ev-taillight" />
+                  <!-- Wheels -->
+                  <circle cx="60" cy="58" r="11" class="ev-tire" />
+                  <circle cx="60" cy="58" r="5" class="ev-rim" />
+                  <circle cx="144" cy="58" r="11" class="ev-tire" />
+                  <circle cx="144" cy="58" r="5" class="ev-rim" />
+                </svg>
+              </div>
+              <p class="bay-meta mono" id="bay-meta-B">Start scenario to load planned allocation.</p>
+            </article>
+
+            <!-- Vehicle C: Heavy Fleet Shuttle/Cargo EV -->
+            <article class="bay-card bay-standby" id="bay-card-C" aria-label="Synthetic vehicle C charging bay">
+              <div class="bay-flow-line" aria-hidden="true">
+                <span class="bay-conduit"></span>
+                <span class="bay-flow-pill mono" id="bay-flow-C">0 kW</span>
+              </div>
+              <div class="bay-head">
+                <span class="bay-title"><span class="veh-badge mono">C</span> Shuttle EV</span>
+                <span class="bay-status mono" id="bay-status-C">STANDBY</span>
+              </div>
+              <div class="bay-art">
+                <svg class="ev-svg" viewBox="0 0 200 76" role="img" aria-label="Synthetic electric fleet shuttle C illustration">
+                  <title>Synthetic electric vehicle C</title>
+                  <line x1="12" y1="66" x2="188" y2="66" class="ev-ground" />
+                  <rect x="16" y="34" width="8" height="10" rx="2" class="ev-port" />
+                  <path d="M6 39h10" class="ev-cable" />
+                  <!-- Long-wheelbase electric shuttle silhouette -->
+                  <path d="M24 54V20a5 5 0 0 1 5-5h122a8 8 0 0 1 7.2 4.5L172 36v18a4 4 0 0 1-4 4H28a4 4 0 0 1-4-4Z" class="ev-body" />
+                  <!-- Side windows -->
+                  <rect x="33" y="21" width="26" height="13" rx="2" class="ev-glass" />
+                  <rect x="64" y="21" width="26" height="13" rx="2" class="ev-glass" />
+                  <rect x="95" y="21" width="26" height="13" rx="2" class="ev-glass" />
+                  <path d="M126 21h22l15 13h-37V21Z" class="ev-glass" />
+                  <!-- Accent telemetry stripe -->
+                  <line x1="32" y1="43" x2="164" y2="43" class="ev-stripe" />
+                  <rect x="166" y="42" width="5" height="6" rx="1" class="ev-headlight" />
+                  <rect x="24" y="43" width="4" height="6" rx="1" class="ev-taillight" />
+                  <!-- Wheels -->
+                  <circle cx="54" cy="58" r="11" class="ev-tire" />
+                  <circle cx="54" cy="58" r="5" class="ev-rim" />
+                  <circle cx="146" cy="58" r="11" class="ev-tire" />
+                  <circle cx="146" cy="58" r="5" class="ev-rim" />
+                </svg>
+              </div>
+              <p class="bay-meta mono" id="bay-meta-C">Start scenario to load planned allocation.</p>
+            </article>
+          </div>
+        </div>
+
+        <!-- Existing Authoritative Vehicle Facts Table -->
+        <div class="vehicles-table-col">
+          <div class="table-wrap">
+            <table class="board">
+              <thead>
+                <tr>
+                  <th scope="col">VEHICLE</th>
+                  <th scope="col">ENERGY NEEDED</th>
+                  <th scope="col">MAX RATE</th>
+                  <th scope="col">DEPARTURE OFFSET</th>
+                  <th scope="col">DEADLINE (UTC)</th>
+                </tr>
+              </thead>
+              <tbody id="vehicles-body">
+                <tr class="empty-row">
+                  <td colspan="5">No active scenario. Start a synthetic three-vehicle scenario to inspect departure needs.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="card-note">Departure offsets are relative to the scenario start snapshot. Vehicle cards render server-projected 30× accelerated synthetic simulation values only (no SOC, voltage, current, or physical charger control).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Candidate Comparison: Equal-share baseline -->
+    <section class="card candidate-card" id="card-equal-share" aria-labelledby="heading-equal-share">
+      <div class="card-head">
+        <h2 class="card-title" id="heading-equal-share">
+          <svg class="icon title-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <line x1="4" y1="8" x2="20" y2="8" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="16" x2="20" y2="16" />
+          </svg>
+          <span>EQUAL-SHARE BASELINE</span>
+        </h2>
+        <div class="badge-group">
+          <span class="pill pill-muted" id="cand-equal-share-feasible">--</span>
+          <span class="pill pill-selected hidden" id="cand-equal-share-selected">VALIDATED SELECTION</span>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <span class="kpi-label">ON-TIME DEPARTURES</span>
+          <span class="kpi-value mono" id="cand-equal-share-ontime">--</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">TOTAL UNMET ENERGY</span>
+          <span class="kpi-value mono" id="cand-equal-share-unmet">--</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">IMPACTED VEHICLES</span>
+          <span class="kpi-value mono" id="cand-equal-share-impacted">--</span>
+        </div>
+      </div>
+
+      <div class="subblock">
+        <h3 class="subblock-title">DEADLINE SHORTFALL BY VEHICLE</h3>
+        <div class="shortfall-row" id="cand-equal-share-shortfalls">
+          <span class="muted-text">Awaiting candidate calculation.</span>
+        </div>
+      </div>
+
+      <div class="subblock">
+        <h3 class="subblock-title">ALLOCATION SCHEDULE (FROM PLANNER)</h3>
+        <ul class="schedule-list" id="cand-equal-share-schedule">
+          <li class="schedule-empty">No schedule loaded.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Candidate Comparison: Earliest-departure candidate -->
+    <section class="card candidate-card" id="card-earliest-departure" aria-labelledby="heading-earliest-departure">
+      <div class="card-head">
+        <h2 class="card-title" id="heading-earliest-departure">
+          <svg class="icon title-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="13" r="8" />
+            <polyline points="12 9 12 13 15 15" />
+            <line x1="9" y1="2" x2="15" y2="2" />
+          </svg>
+          <span>EARLIEST-DEPARTURE CANDIDATE</span>
+        </h2>
+        <div class="badge-group">
+          <span class="pill pill-muted" id="cand-earliest-departure-feasible">--</span>
+          <span class="pill pill-selected hidden" id="cand-earliest-departure-selected">VALIDATED SELECTION</span>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <span class="kpi-label">ON-TIME DEPARTURES</span>
+          <span class="kpi-value mono" id="cand-earliest-departure-ontime">--</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">TOTAL UNMET ENERGY</span>
+          <span class="kpi-value mono" id="cand-earliest-departure-unmet">--</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">IMPACTED VEHICLES</span>
+          <span class="kpi-value mono" id="cand-earliest-departure-impacted">--</span>
+        </div>
+      </div>
+
+      <div class="subblock">
+        <h3 class="subblock-title">DEADLINE SHORTFALL BY VEHICLE</h3>
+        <div class="shortfall-row" id="cand-earliest-departure-shortfalls">
+          <span class="muted-text">Awaiting candidate calculation.</span>
+        </div>
+      </div>
+
+      <div class="subblock">
+        <h3 class="subblock-title">ALLOCATION SCHEDULE (FROM PLANNER)</h3>
+        <ul class="schedule-list" id="cand-earliest-departure-schedule">
+          <li class="schedule-empty">No schedule loaded.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Streaming Recommendation & Human Simulated Approval -->
+    <section class="card agent-card" aria-labelledby="heading-recommendation">
+      <div class="card-head">
+        <h2 class="card-title" id="heading-recommendation">
+          <svg class="icon title-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
+            <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5" />
+            <circle cx="12" cy="12" r="2" />
+            <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5" />
+            <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19" />
+          </svg>
+          <span>STREAMING RECOMMENDATION &amp; SIMULATED APPROVAL</span>
+        </h2>
+        <span class="tag" id="agent-validation-tag">VALIDATION: --</span>
+      </div>
+
+      <div class="agent-layout">
+        <div class="agent-main">
+          <div class="agent-banner state-idle" id="agent-banner" role="status" aria-live="polite">NO SCENARIO ACTIVE</div>
+          <p class="agent-detail" id="agent-detail">Start a scenario and apply the capacity drop to evaluate candidate schedules.</p>
+
+          <dl class="kv-grid agent-facts">
+            <div class="kv">
+              <dt>Agent Status</dt>
+              <dd id="agent-status-val" class="mono">--</dd>
+            </div>
+            <div class="kv">
+              <dt>Validation</dt>
+              <dd id="agent-validation-val" class="mono">--</dd>
+            </div>
+            <div class="kv">
+              <dt>Source / Current Version</dt>
+              <dd id="agent-version-val" class="mono">--</dd>
+            </div>
+            <div class="kv">
+              <dt>Selected Candidate</dt>
+              <dd id="agent-candidate-val" class="mono">--</dd>
+            </div>
+          </dl>
+
+          <div class="evidence-box hidden" id="supporting-facts-box">
+            <h3 class="subblock-title with-icon">
+              <svg class="icon mini-icon icon-ok" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="12" r="9" />
+                <polyline points="8.5 12.5 11 15 16 9.5" />
+              </svg>
+              <span>VERIFIED PLANNER FACTS FOR SELECTED CANDIDATE</span>
+            </h3>
+            <p class="facts-summary" id="supporting-facts-text"></p>
+          </div>
+
+          <div class="explanation-box hidden" id="explanation-box">
+            <h3 class="subblock-title with-icon">
+              <svg class="icon mini-icon icon-accent" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              </svg>
+              <span>AGENT-PROVIDED EXPLANATION <span class="unverified-note">(NOT INDEPENDENTLY VERIFIED)</span></span>
+            </h3>
+            <p class="explanation-text" id="explanation-text"></p>
+          </div>
+        </div>
+
+        <div class="approval-panel">
+          <h3 class="subblock-title">DECISION ACTIONS</h3>
+          <p class="approval-hint" id="approval-gate-hint">Approval unlocks only after a capacity drop and a current, policy-validated, feasible recommendation.</p>
+
+          <div class="approval-actions">
+            <button type="button" id="btn-infer" class="btn btn-secondary" disabled>
+              <svg class="icon btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M12 3v3" />
+                <path d="M12 18v3" />
+                <path d="M3 12h3" />
+                <path d="M18 12h3" />
+                <circle cx="12" cy="12" r="4" />
+              </svg>
+              <span>Request cloud inference</span>
+            </button>
+            <button type="button" id="btn-approve" class="btn btn-approve" disabled>
+              <svg class="icon btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z" />
+                <polyline points="9 12 11 14 15.5 9.5" />
+              </svg>
+              <span>Approve simulated decision</span>
+            </button>
+          </div>
+
+          <div class="receipt-box empty" id="receipt-box" aria-live="polite">
+            <div class="receipt-head">
+              <span class="receipt-title with-icon">
+                <svg class="icon mini-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z" />
+                  <polyline points="9 11 11 13 15 9" />
+                </svg>
+                <span>APPROVAL RECEIPT</span>
+              </span>
+              <span class="pill pill-muted" id="receipt-badge">NONE</span>
+            </div>
+            <p class="receipt-empty-text" id="receipt-empty-text">No simulated approval recorded for the current version.</p>
+            <dl class="receipt-grid hidden" id="receipt-details">
+              <div><dt>Approval ID</dt><dd id="receipt-id" class="mono">--</dd></div>
+              <div><dt>Scenario ID</dt><dd id="receipt-scenario" class="mono">--</dd></div>
+              <div><dt>Input Version</dt><dd id="receipt-version" class="mono">--</dd></div>
+              <div><dt>Approved Candidate</dt><dd id="receipt-candidate" class="mono">--</dd></div>
+              <div><dt>Mode</dt><dd id="receipt-mode" class="mono">--</dd></div>
+            </dl>
+            <p class="receipt-disclaimer">Simulated local approval only — no commands are sent to physical chargers.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/chargefair.js"></script>
+</body>
+</html>
