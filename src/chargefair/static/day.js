@@ -178,6 +178,30 @@ function sumUnmetMap(map) {
   return vals.reduce((acc, v) => acc + v, 0);
 }
 
+function isApprovedDecisionActive(state) {
+  const dec = state && state.decision;
+  if (!state || !dec || dec.status !== "approved") return false;
+  if (state.status === "completed") return false;
+  if (!dec.selected_candidate_id || state.active_rule_id !== dec.selected_candidate_id) {
+    return false;
+  }
+  const hist = Array.isArray(state.history) ? state.history : [];
+  const approvalId = dec.approval && dec.approval.approval_id ? dec.approval.approval_id : null;
+  for (let i = hist.length - 1; i >= 0; i -= 1) {
+    const h = hist[i];
+    if (!h) continue;
+    const sameApproval = Boolean(approvalId && h.approval_id === approvalId);
+    const sameVersion = Boolean(isFiniteNumber(dec.input_version) && h.input_version === dec.input_version);
+    if (h.event === "baseline_fallback" && (sameApproval || sameVersion || !approvalId)) {
+      return false;
+    }
+    if (h.event === "applied" && (sameApproval || sameVersion)) {
+      return true;
+    }
+  }
+  return true;
+}
+
 function evaluateDecision(state) {
   if (!state || !state.run_id) {
     return { kind: "empty", approvable: false, candidate: null, label: "NO ACTIVE DAY RUN" };
@@ -198,11 +222,20 @@ function evaluateDecision(state) {
   if (status === "failed") return { kind: "failed", approvable: false, candidate: null, label: "CLOUD INFERENCE FAILED" };
   if (status === "stale") return { kind: "stale", approvable: false, candidate: null, label: "RECOMMENDATION STALE (SUPERSEDED)" };
   if (status === "approved") {
+    if (isApprovedDecisionActive(state)) {
+      return {
+        kind: "approved",
+        approvable: false,
+        candidate: matched,
+        label: `APPROVED & ACTIVE: ${ruleLabel(dec.selected_candidate_id).toUpperCase()}`,
+      };
+    }
+    const activeText = state.active_rule_id ? ruleLabel(state.active_rule_id).toUpperCase() : "BASELINE";
     return {
-      kind: "approved",
+      kind: "approved_historical",
       approvable: false,
       candidate: matched,
-      label: `APPROVED: ${ruleLabel(dec.selected_candidate_id).toUpperCase()}`,
+      label: `HISTORICAL APPROVAL (v${dec.input_version ?? "--"}) · ACTIVE RULE: ${activeText}`,
     };
   }
   if (status === "ready") {
@@ -855,8 +888,16 @@ function renderStationsAndVehicles(s) {
   el.stationsGrid.textContent = "";
 
   const atRiskSet = new Set((s.risk && Array.isArray(s.risk.at_risk_vehicle_ids)) ? s.risk.at_risk_vehicle_ids : []);
+  const dec = s.decision && typeof s.decision === "object" ? s.decision : null;
+  const activePendingAffect = Boolean(
+    dec &&
+    isFiniteNumber(dec.input_version) &&
+    dec.input_version === s.input_version &&
+    (dec.status === "queued" || dec.status === "in_flight" || dec.status === "ready")
+  );
+  const activeDecisionAffect = activePendingAffect || isApprovedDecisionActive(s);
   const affectedSiteSet = new Set(
-    (s.decision && Array.isArray(s.decision.affected_station_ids)) ? s.decision.affected_station_ids : []
+    (activeDecisionAffect && Array.isArray(dec.affected_station_ids)) ? dec.affected_station_ids : []
   );
   const runRunning = s.status === "running";
 
@@ -1007,8 +1048,9 @@ function renderDecisionCandidates(s, evalDec) {
     const metrics = document.getElementById(`cand-${cid}-metrics`);
     const cand = findDecisionCandidate(dec, cid);
     const isSelected = Boolean(evalDec.candidate && evalDec.candidate.candidate_id === cid);
+    const isHistoricalSelection = isSelected && evalDec.kind === "approved_historical";
 
-    box.classList.toggle("is-selected", isSelected);
+    box.classList.toggle("is-selected", isSelected && !isHistoricalSelection);
     if (!cand) {
       badge.className = "pill pill-muted";
       badge.textContent = "--";
@@ -1016,7 +1058,10 @@ function renderDecisionCandidates(s, evalDec) {
       continue;
     }
 
-    if (isSelected) {
+    if (isHistoricalSelection) {
+      badge.className = "pill pill-muted";
+      badge.textContent = "HISTORICAL APPROVAL";
+    } else if (isSelected) {
       badge.className = "pill pill-selected";
       badge.textContent = "SELECTED";
     } else if (cand.feasible === true) {
@@ -1064,6 +1109,7 @@ function renderAiAndHistory(s, evalDec) {
     in_flight: "state-waiting",
     ready: "state-ready",
     approved: "state-ready",
+    approved_historical: "state-idle",
     invalid: "state-error",
     timeout: "state-error",
     failed: "state-error",
@@ -1079,7 +1125,8 @@ function renderAiAndHistory(s, evalDec) {
     queued: "A material capacity drop queued an immutable context snapshot for the Confluent agent.",
     in_flight: "Waiting for a real Confluent streaming agent response. Baseline continues uninterrupted.",
     ready: "Validated against current input_version, feasibility, and policy ranking. Review forecast metrics before approving.",
-    approved: "Approved rule is applied to the current constraints in simulation.",
+    approved: "Approved rule matches active_rule_id and is currently applied in simulation.",
+    approved_historical: `Active operating rule is ${ruleLabel(s && s.active_rule_id)} (${(s && s.active_rule_id) || "--"}). The v${(dec && dec.input_version) ?? "--"} approval for ${ruleLabel(dec && dec.selected_candidate_id)} is retained below as a historical receipt after fallback or run completion.`,
     invalid: "Agent response failed schema, feasibility, or policy validation. Baseline continues; approval locked.",
     timeout: "Cloud agent request timed out; the reserved call slot was consumed conservatively. Baseline continues.",
     failed: "Cloud agent request failed. Baseline continues; no recommendation was fabricated.",
@@ -1116,8 +1163,10 @@ function renderAiAndHistory(s, evalDec) {
   el.btnRefresh.disabled = Boolean(!appState.runId || appState.inFlightMutation);
   el.btnApprove.disabled = !approveEnabled;
 
-  if (dec && dec.approval) {
-    el.approvalGateHint.textContent = "This decision version is already approved in simulation.";
+  if (evalDec.kind === "approved_historical") {
+    el.approvalGateHint.textContent = `Retained historical receipt from v${(dec && dec.input_version) ?? "--"}; current active rule is ${ruleLabel(s && s.active_rule_id)}. Approval unlocks only when a new current-version recommendation is ready.`;
+  } else if (dec && dec.approval) {
+    el.approvalGateHint.textContent = "This decision version is approved and currently active in simulation.";
   } else if (appState.refreshFailed) {
     el.approvalGateHint.textContent = "Approval disabled while state refresh has an error. Click Refresh state first.";
   } else if (approveEnabled) {
@@ -1129,9 +1178,12 @@ function renderAiAndHistory(s, evalDec) {
   // Receipt
   const receipt = dec && dec.approval ? dec.approval : null;
   if (receipt && receipt.approval_id) {
-    el.receiptBox.className = "receipt-box approved";
-    el.receiptBadge.className = "pill pill-ok";
-    el.receiptBadge.textContent = receipt.simulated === true ? "SIMULATED" : "RECORDED";
+    const isHistoricalReceipt = evalDec.kind === "approved_historical";
+    el.receiptBox.className = isHistoricalReceipt ? "receipt-box" : "receipt-box approved";
+    el.receiptBadge.className = isHistoricalReceipt ? "pill pill-muted" : "pill pill-ok";
+    el.receiptBadge.textContent = isHistoricalReceipt
+      ? (receipt.simulated === true ? "HISTORICAL · SIMULATED" : "HISTORICAL")
+      : (receipt.simulated === true ? "ACTIVE · SIMULATED" : "RECORDED");
     el.receiptEmptyText.classList.add("hidden");
     el.receiptDetails.classList.remove("hidden");
     el.receiptId.textContent = receipt.approval_id;
